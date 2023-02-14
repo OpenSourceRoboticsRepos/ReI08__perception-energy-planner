@@ -11,8 +11,10 @@
 clear all;
 close all;
 
-map = Map(250, 250, 'imageMap.png');
 uav_spec = UAVSpec();
+map = Map(250, 250, 'imageMap.png', uav_spec);
+map.gen_pq_map(map.map);
+
 planner = RRTStarClass(map, uav_spec);
 tree = planner.initRRT(30, 30, 0, 230, 230);
 [tree goal_id] = planner.do_plan(tree);

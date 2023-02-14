@@ -14,15 +14,24 @@ classdef Map < handle
         map_x
         map_y
         map
+        pq_map
+        
+        uav_spec
+    end
+    
+    properties (Constant)
+        resolution = 1; % map should be given as 250 pixel
     end
     
     methods
-        function obj = Map(map_x, map_y, file_path)
+        function obj = Map(map_x, map_y, file_path, uav_spec)
             obj.map_x = map_x;
             obj.map_y = map_x;
+            obj.uav_spec = uav_spec;
             
             image = obj.load_image(file_path);
             obj.map = obj.gen_map(image);
+            
         end
         
         function bwimage = load_image(obj, file_path)
@@ -32,10 +41,47 @@ classdef Map < handle
         end
         
         function map = gen_map(obj, image)
-            map = binaryOccupancyMap(image);
+            figure(1)
+            map = binaryOccupancyMap(image, obj.resolution);
             show(map);  
             xlim([0 obj.map_x]);
             ylim([0 obj.map_y]);
+        end
+        
+        function gen_pq_map(obj, map)
+                        
+            figure(2)
+            % slow
+            x = linspace(0, obj.map_x, obj.map_x*obj.resolution);
+            y = linspace(0, obj.map_y, obj.map_y*obj.resolution);
+            % compromise
+%             x = linspace(0, obj.map_x, 50);
+%             y = linspace(0, obj.map_y, 50);
+            [X,Y] = meshgrid(x,y);
+            Z = zeros(length(y), length(x));
+            
+            obj.uav_spec.gen_cgg();
+            [p_x p_y] = obj.uav_spec.get_fp(map, x, y);
+
+            for i=1:1:length(x)
+                for j=1:1:length(y)
+                    % too long
+                    %[p_x p_y] = obj.uav_spec.lidar_sim(map, x(i), y(j));
+                    [grid_x grid_y] = obj.uav_spec.check_grid(p_x - x(i), p_y - y(j));
+                    Z(j,i) = obj.uav_spec.calc_fim(grid_x, grid_y, 5);
+                end
+            end
+            
+            image(x,y,Z, 'CDataMapping','scaled');
+            %mesh(X,Y,Z);
+            %view(2)
+            xlabel('X [meters]')
+            ylabel('Y [meters]')
+            xlim([0 obj.map_x]);
+            ylim([0 obj.map_y]);
+            set(gca,'YDir','normal');
+            colorbar;
+            pbaspect([1 1 1])
         end
     end
 end
