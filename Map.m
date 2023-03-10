@@ -13,10 +13,11 @@ classdef Map < handle
     properties
         map_x
         map_y
-        map
-        pq_map
-        
+
+        map        
         uav_spec
+        
+        ax_map
     end
     
     properties (Constant)
@@ -50,7 +51,6 @@ classdef Map < handle
         
         function gen_pq_map(obj, map)
                         
-            figure(2)
             % slow
             x = linspace(0, obj.map_x, obj.map_x*obj.resolution);
             y = linspace(0, obj.map_y, obj.map_y*obj.resolution);
@@ -67,11 +67,13 @@ classdef Map < handle
                 for j=1:1:length(y)
                     % too long
                     %[p_x p_y] = obj.uav_spec.lidar_sim(map, x(i), y(j));
+                    
                     [grid_x grid_y] = obj.uav_spec.check_grid(p_x - x(i), p_y - y(j));
                     Z(j,i) = obj.uav_spec.calc_fim(grid_x, grid_y, 5);
                 end
             end
             
+            figure(2)            
             image(x,y,Z, 'CDataMapping','scaled');
             %mesh(X,Y,Z);
             %view(2)
@@ -80,8 +82,26 @@ classdef Map < handle
             xlim([0 obj.map_x]);
             ylim([0 obj.map_y]);
             set(gca,'YDir','normal');
+            colormap cool
             colorbar;
             pbaspect([1 1 1])
+            
+            figure(3)            
+            ax1 = axes;
+            obj.ax_map = ax1;
+            image(ax1, x,y,Z, 'CDataMapping','scaled');
+            axis equal
+            xlabel('X [meters]')
+            ylabel('Y [meters]')
+            xlim([0 obj.map_x]);
+            ylim([0 obj.map_y]);
+            set(gca,'YDir','normal');
+            colormap(ax1,'cool')
+            cb1 = colorbar(ax1,'Position',[0.85 0.1 0.05 0.815]);
+            pbaspect([1 1 1])
+            caxis([0 350]);
+            
+            disp("Max eigen of FIM = "+max(max(Z)))
         end
     end
 end

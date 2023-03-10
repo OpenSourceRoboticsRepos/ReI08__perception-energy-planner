@@ -26,6 +26,14 @@ classdef RRTStarClass < handle
         traj_opt_x 
         traj_opt_y
         
+        fp_x
+        fp_y
+        
+        a_P = 4;
+        
+        plot_flag = 1;
+        
+        non_CGG = 0;
     end
     
     properties (Constant)
@@ -37,6 +45,9 @@ classdef RRTStarClass < handle
         area_bias = 1.1; % for sampling area
         plot_step = 500;
         
+        a_E = 1;
+        P_max = 600 / 1000; % kJ/s
+        PQ_max = 250;
     end
     
     methods
@@ -45,7 +56,7 @@ classdef RRTStarClass < handle
             obj.uav_spec = uav_spec;
         end
         
-        function tree = initRRT(obj, x0, y0, v0, xg, yg)
+        function tree = initRRT(obj, x0, y0, v0, xg, yg, a_P)
 
             obj.xg = xg;
             obj.yg = yg;
@@ -59,7 +70,15 @@ classdef RRTStarClass < handle
             % x, y, v, cost, parent_node_id, E, P, t
             
             tree = [state_init]';
-
+            
+            obj.uav_spec.gen_cgg();
+            x_range = linspace(0, obj.map.map_x, obj.map.map_x*obj.map.resolution);
+            y_range = linspace(0, obj.map.map_y, obj.map.map_y*obj.map.resolution);
+            [obj.fp_x obj.fp_y] = obj.uav_spec.get_fp(obj.map.map, x_range, y_range);
+            
+            if nargin > 6
+                obj.a_P = a_P;
+            end
         end
         
         function [tree, goal_id] = do_plan(obj, tree)
@@ -109,7 +128,9 @@ classdef RRTStarClass < handle
                 if obj.check_goal(state_new(1), state_new(2)) && (state_new(4) < cost_opt)
                     goal_id = size(tree,1);
                     cost_opt = state_new(4);
-                    obj.plot_result(tree, goal_id);
+                    if (obj.plot_flag == 1)
+                        obj.plot_result(tree, goal_id);
+                    end
                 end
                 
                 % rewire
@@ -128,7 +149,7 @@ classdef RRTStarClass < handle
                     if (tree(near_id, 3) == 0) && (goal_flag == 0)
                         continue
                     end
-                    [cost E t invalid_flag] = obj.calc_cost(state_new(3), tree(near_id, 3), dist, goal_flag);
+                    [cost E PQ t invalid_flag] = obj.calc_cost(S_x, S_y, state_new(3), tree(near_id, 3), dist, goal_flag);
                     cost = cost + state_new(4);
                     % cost check
                     if(cost < tree(near_id, 4)) && invalid_flag == 0
@@ -137,7 +158,7 @@ classdef RRTStarClass < handle
                         tree(near_id, 4) = cost;
                         tree(near_id, 5) = id_new_state;
                         tree(near_id, 6) = E;
-                        tree(near_id, 7) = 0; % TODO
+                        tree(near_id, 7) = PQ;
                         tree(near_id, 8) = t;
                         
                         % recursively update the child state
@@ -153,7 +174,7 @@ classdef RRTStarClass < handle
                     end
                 end
                 
-                if(mod(i,obj.plot_step) == 0)
+                if(mod(i,obj.plot_step) == 0) && (obj.plot_flag == 1)
                     obj.plot_result(tree, goal_id);
                 end
                 
@@ -269,39 +290,42 @@ classdef RRTStarClass < handle
     
             dist = obj.calc_traj_length(S_x, S_y, x_cur, y_cur);
             last_xy_id = size(S_x,2);
-
+            
+            [goal_flag id] = obj.check_goal(S_x, S_y);
             % optimize velocity
-            if obj.check_goal(S_x, S_y)
+            if goal_flag
                 v_opt = 0;
-                [cost_tmp E_opt t_opt invalid_flag] = obj.calc_cost(v_cur, v_opt, dist, 1);
+                [cost_tmp E_opt PQ_opt t_opt invalid_flag] = obj.calc_cost(S_x(1:id), S_y(1:id), v_cur, v_opt, dist, 1);
                 cost_opt = cost_tmp + cost_cur;      
             else
                 vel_cand = [obj.uav_spec.v_min:obj.uav_spec.v_step:obj.uav_spec.v_max];
                 v_opt = vel_cand(1);
                 cost_opt = inf;
                 E_opt = 0;
+                PQ_opt = 0;
                 t_opt = 0;
 
                 for i=1:1:length(vel_cand)
                     v_tmp = vel_cand(i);
 
-                    [cost_tmp E t invalid_flag] = obj.calc_cost(v_cur, v_tmp, dist, 0);
+                    [cost_tmp E PQ t invalid_flag] = obj.calc_cost(S_x, S_y, v_cur, v_tmp, dist, 0);
 
                     if invalid_flag
                         continue
                     end
 
                     cost_tmp = cost_tmp + cost_cur;
-                    if cost_tmp < cost_opt
+                    if cost_tmp <= cost_opt
                         cost_opt = cost_tmp;
                         v_opt = v_tmp;
                         E_opt = E;
+                        PQ_opt = PQ;
                         t_opt = t;
                     end
                 end
             end
 
-            state_opt = [[S_x(last_xy_id) S_y(last_xy_id)] v_opt -1 -1 E_opt 0 t_opt ]';
+            state_opt = [[S_x(last_xy_id) S_y(last_xy_id)] v_opt -1 -1 E_opt PQ_opt t_opt ]';
 
         end
 
@@ -329,24 +353,70 @@ classdef RRTStarClass < handle
             end
         end
         
-        function [cost E t invalid_flag] = calc_cost(obj, v_cur, v_tmp, dist, goal_flag)
-
+        function [cost E PQ t invalid_flag] = calc_cost(obj, S_x, S_y, v_cur, v_tmp, dist, goal_flag)
+            
+            % calc. energy consumption
             invalid_flag = 0;
             [E_acc_dec dist_acc_dec t_acc_dec] = obj.uav_spec.f_p_acc_dec(v_cur, v_tmp);
-
             if goal_flag == 1
                 E = E_acc_dec;
                 t = t_acc_dec;
             else
                 if dist_acc_dec > dist
                        invalid_flag = 1;
+                       E = 0;
+                       PQ = 0;
+                       t = 0;
+                       cost = 0;
+                       return
                 end
                 E = E_acc_dec + obj.uav_spec.f_p_v(v_tmp, dist-dist_acc_dec);
                 t = t_acc_dec + (dist-dist_acc_dec)/v_tmp;        
             end
-
-            % TODO
-            cost = E; 
+            E = E/1000.0;
+            P = E / t;
+            C_E = P / obj.P_max;
+            if C_E > 1
+                C_E = 1;
+            end
+            C_E = C_E * t;
+            
+            % calc. perception quality
+            fim_list = [];
+            for i=1:1:length(S_x)
+                
+                if obj.non_CGG
+                    fp_x = [];
+                    fp_y = []; 
+                    for j=1:1:length(obj.fp_x)
+                        if sqrt((obj.fp_x(j) - S_x(i))^2+(obj.fp_y(j) - S_y(i))^2) < obj.uav_spec.lidar_max_range
+                            fp_x = [fp_x obj.fp_x(j)-S_x(i)];
+                            fp_y = [fp_y obj.fp_y(j)-S_y(i)];
+                        end             
+                    end
+                    fim_list = [fim_list obj.uav_spec.calc_fim(fp_x, fp_y, v_tmp)];
+                else
+                    [grid_x grid_y] = obj.uav_spec.check_grid(obj.fp_x - S_x(i), obj.fp_y - S_y(i));
+                    fim_list = [fim_list obj.uav_spec.calc_fim(grid_x, grid_y, v_tmp)];
+                end
+            end
+            PQ = mean(fim_list);
+%             if length(fim_list)==0
+%                 C_P = 1;
+%             else
+%                 C_P = 1 - PQ/obj.PQ_max;
+%                 if C_P < 0
+%                     C_P = 0;
+%                 end
+%             end        
+            %cost = obj.alpha * C_P + (1.0 - obj.alpha) * C_E; 
+            if PQ < 1
+                C_P = 1;
+            else
+                C_P = 1/PQ;
+            end
+            C_P = C_P * t;
+            cost = obj.a_E * C_E + obj.a_P * C_P;
         end
 
         function tree = update_child(obj, tree, parent_id, prev_cost_parent)
@@ -368,10 +438,14 @@ classdef RRTStarClass < handle
 
         function final_smoother(obj, tree, goal_id)
 
-            figure(1)
+            figure(3)
+            
+            hold on;
             
             obj.traj_opt_x = [];        
             obj.traj_opt_y = [];
+            
+            v_list = [];
 
             parent = tree(goal_id, 5);
             child = goal_id;
@@ -381,22 +455,40 @@ classdef RRTStarClass < handle
                 end
                 obj.traj_opt_x = [obj.traj_opt_x tree(child, 1)];
                 obj.traj_opt_y = [obj.traj_opt_y tree(child, 2)];
+                v_list = [v_list tree(child, 3)];
 
                 child = parent;
                 parent = tree(child, 5);
             end
             obj.traj_opt_x = [obj.traj_opt_x tree(child, 1)];
             obj.traj_opt_y = [obj.traj_opt_y tree(child, 2)];
-
-
-            [S_x S_y] = obj.spline_2D(obj.traj_opt_x, obj.traj_opt_y, 1, length(obj.traj_opt_x), 100);
-            plot(S_x, S_y,'b-','LineWidth', 2)
-    
+            
+            v_list = [v_list tree(child, 3)];
+            d_interp = 10;
+            [S_x S_y] = obj.spline_2D(obj.traj_opt_x, obj.traj_opt_y, 1, length(obj.traj_opt_x), d_interp*(length(v_list)-1));
+            v_interp = [];
+            for i=1:1:length(v_list)-1
+                v_interp = [v_interp linspace(v_list(i), v_list(i+1), d_interp)];
+            end
+            %plot(S_x, S_y,'m-','LineWidth', 2)
+            ax2 = axes;
+            scatter(ax2, S_x, S_y, [], v_interp,'filled')
+            axis equal
+            colormap(ax2,'autumn')
+            cb2 = colorbar(ax2,'Position',[0.055 0.1 0.05 0.815]);
+            pbaspect([1 1 1])
+            linkaxes([obj.map.ax_map,ax2])
+            ax2.Visible = 'off';
+            ax2.XTick = [];
+            ax2.YTick = [];
+            xlim([0 obj.map.map_x]);
+            ylim([0 obj.map.map_y]);
+            caxis([obj.uav_spec.v_min obj.uav_spec.v_max]);
         end
         
         function plot_result(obj, tree, goal_id)
 
-            figure(1)
+            figure(2)
 
             hold on;
 
@@ -432,19 +524,19 @@ classdef RRTStarClass < handle
                 end
             end
 
-            grid on;
             set(gca, 'DataAspectRatio',[2 2 1]);
             set(0,'DefaultAxesLinewidth',2); 
             set(0,'DefaultLineLinewidth',2); 
 
         end
 
-        function plot_v_E_P_result(obj, tree, goal_id)
+        function [cost E PQ total_t] = plot_v_E_P_result(obj, tree, goal_id)
 
-            figure(2)
+            figure(4)
             v_list = [];
             t = [];
-            E = 0;
+            E = 0; % total
+            PQ = 0; % total
             if goal_id ~= -1
                 parent = tree(goal_id, 5);
                 child = goal_id;
@@ -455,7 +547,8 @@ classdef RRTStarClass < handle
                     v_list = [v_list tree(child, 3)];
                     t = [t tree(child, 8)];
                     E = E + tree(child, 6);
-
+                    PQ = PQ + tree(child, 7) * t(end);
+                    
                     child = parent;
                     parent = tree(child, 5);
                 end
@@ -463,10 +556,16 @@ classdef RRTStarClass < handle
                 plot([tree(child, 3) t], flip([v_list tree(child, 3)]),'k-','LineWidth', 2);
                 hold on;
             end
+            
+            total_t = t(end);
+            disp("Flight time = "+total_t+" [s]")
+            disp("Energy consumption = "+E+" [kJ]")
+            disp("Perception quality = "+PQ+" [-]")
+            cost = tree(goal_id,4);
+            disp("Cost = "+cost+" [-]")
+            
 
-            disp("Energy consumption = "+E/1000+" [kJ]")
-
-
+            ylim([0 obj.uav_spec.v_max]);
             grid on;
             set(gca, 'DataAspectRatio',[2 2 1]);
             set(0,'DefaultAxesLinewidth',2); 
