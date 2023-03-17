@@ -189,7 +189,11 @@ classdef UAVSpec < handle
               end
               theta_id = round(angle/obj.DELTA_THETA);
               
-              near_id = 1 + r_id * (obj.theta_num - 1) + theta_id;
+              if theta_id >= obj.theta_num 
+                theta_id = theta_id - obj.theta_num;
+              end
+              
+              near_id = 1 + r_id * (obj.theta_num) + theta_id;
               
               if isempty(find(near_id_list == near_id)) == 1
                   true_grid_x = [true_grid_x obj.x_cgg(near_id)];  

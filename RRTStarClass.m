@@ -135,7 +135,7 @@ classdef RRTStarClass < handle
                 
                 % rewire
                 id_new_state = size(tree,1);
-                nears_id = nears_id(nears_id~=id_new_state);
+                %nears_id = nears_id(nears_id~=id_new_state);
                 for j=1:1:length(nears_id)
                     near_id = nears_id(j);
                     
@@ -146,9 +146,9 @@ classdef RRTStarClass < handle
                     dist = obj.calc_traj_length(S_x, S_y, state_new(1), state_new(2));
                     goal_flag = obj.check_goal(S_x, S_y);
                     % exclude initial state and vel=0 state out of goal area
-                    if (tree(near_id, 3) == 0) && (goal_flag == 0)
-                        continue
-                    end
+                    %if (tree(near_id, 3) == 0) && (goal_flag == 0)
+                    %    continue
+                    %end
                     [cost E PQ t invalid_flag] = obj.calc_cost(S_x, S_y, state_new(3), tree(near_id, 3), dist, goal_flag);
                     cost = cost + state_new(4);
                     % cost check
@@ -297,6 +297,7 @@ classdef RRTStarClass < handle
                 v_opt = 0;
                 [cost_tmp E_opt PQ_opt t_opt invalid_flag] = obj.calc_cost(S_x(1:id), S_y(1:id), v_cur, v_opt, dist, 1);
                 cost_opt = cost_tmp + cost_cur;      
+                last_xy_id = id;
             else
                 vel_cand = [obj.uav_spec.v_min:obj.uav_spec.v_step:obj.uav_spec.v_max];
                 v_opt = vel_cand(1);
