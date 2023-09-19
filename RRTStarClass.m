@@ -1,11 +1,9 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% RRTStarClass.m 
-%%%
+%%% for RRT* planning algorithm with spline interpolation
 %%%  
-%%%
-%%%
-%%%
-%%% 2.10.2023 R.Takemura
+%%% 2.10.2023 First edit: R.Takemura
+%%% 9.19.2023 Last edit: R.Takemura
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
@@ -565,7 +563,8 @@ classdef RRTStarClass < handle
             cost = tree(goal_id,4);
             disp("Cost = "+cost+" [-]")
             
-
+            xlabel('Time [s]')
+            ylabel('Velocity [m/s]')
             ylim([0 obj.uav_spec.v_max]);
             grid on;
             set(gca, 'DataAspectRatio',[2 2 1]);

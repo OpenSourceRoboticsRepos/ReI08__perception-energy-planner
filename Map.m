@@ -1,11 +1,9 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% Map.m 
+%%% for global map representation 
 %%%
-%%%  
-%%%
-%%%
-%%%
-%%% 2.10.2023 R.Takemura
+%%% 2.10.2023 First edit: R.Takemura
+%%% 9.19.2023 Last edit: R.Takemura
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 classdef Map < handle
@@ -27,7 +25,7 @@ classdef Map < handle
     methods
         function obj = Map(map_x, map_y, file_path, uav_spec)
             obj.map_x = map_x;
-            obj.map_y = map_x;
+            obj.map_y = map_y;
             obj.uav_spec = uav_spec;
             
             image = obj.load_image(file_path);

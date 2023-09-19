@@ -1,11 +1,9 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% main_plan.m 
-%%%
-%%%  
-%%%
-%%%
-%%%
-%%% 2.10.2023 R.Takemura
+%%% for main function for simulation
+%%% 
+%%% 2.10.2023 First edit: R.Takemura
+%%% 9.19.2023 Last edit: R.Takemura
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 clear all;
@@ -15,7 +13,7 @@ set(0,'DefaultAxesLinewidth',2); %枠の太さ
 set(0,'DefaultLineLinewidth',2); %グラフの太さ
 
 uav_spec = UAVSpec(12,6);
-map = Map(250, 250, 'imageMap.png', uav_spec);
+map = Map(250, 250, 'maps/imageMap.png', uav_spec);
 map.gen_pq_map(map.map);
 
 plan_num = 1;

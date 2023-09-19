@@ -1,11 +1,10 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% UAVSpec.m 
+%%% for UAV energy consumption and LiDAR model
+%%% uncertainty model and Circular Grid Graph (CGG) are also defined
 %%%
-%%%  
-%%%
-%%%
-%%%
-%%% 2.10.2023 R.Takemura
+%%% 2.10.2023 First edit: R.Takemura
+%%% 9.19.2023 Last edit: R.Takemura
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 classdef UAVSpec < handle
@@ -163,7 +162,6 @@ classdef UAVSpec < handle
             
             near_id_list = [];
             
-            % power
             for i=1:1:size(p_x,1)
               dist = 12345678;
               r = sqrt((p_x(i))^2+(p_y(i))^2);
@@ -174,14 +172,6 @@ classdef UAVSpec < handle
                 continue
               end
 
-%               for j=1:1:size(obj.x_cgg, 2)
-%                 d_tmp = sqrt((p_x(i)-obj.x_cgg(j))^2+(p_y(i)-obj.y_cgg(j))^2);
-%                 if(d_tmp < dist)
-%                   dist = d_tmp;
-%                   near_id = j;
-%                 end
-%               end
-              % efficient
               r_id = round((r - obj.RAD_MIN)/obj.DELTA_RAD);
               angle = atan2(p_y(i), p_x(i));
               if angle < 0
@@ -284,7 +274,6 @@ classdef UAVSpec < handle
                             0     + (mu_v_p - mu_v_m)/(2*obj.dv)];
                        
                 fim_g = 1/(sigma^2) * (dh_mu_dx.' * dh_mu_dx) + 1/(2*sigma^4) * (dsigma_dx.' * dsigma_dx);
-                %fim_g = 1/(sigma^2) * (dh_mu_dx(3) * dh_mu_dx(3)) + 1/(2*sigma^4) * (dsigma_dx(3) * dsigma_dx(3));
                 fim_obs = fim_obs + fim_g;
             end
             fim_obs = min(abs(eig(fim_obs)));
