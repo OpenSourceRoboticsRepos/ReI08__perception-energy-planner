@@ -42,5 +42,12 @@ The code has been tested on MATLAB 2020b with the 2 GHz CPU and 16 GB RAM.
 
 ## Citation
 ```
-
+@misc{takemura2023perceptionandenergyaware,
+      title={Perception-and-Energy-aware Motion Planning for UAV using Learning-based Model under Heteroscedastic Uncertainty}, 
+      author={Reiya Takemura and Genya Ishigami},
+      year={2023},
+      eprint={2309.14272},
+      archivePrefix={arXiv},
+      primaryClass={cs.RO}
+}
 ```
